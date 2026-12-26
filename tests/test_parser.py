@@ -1,6 +1,7 @@
 from io import BytesIO
 
 from fpdf import FPDF
+from fpdf.enums import XPos, YPos
 
 from quak_search.parser import needs_js_render, parse_document
 
@@ -86,8 +87,8 @@ def test_parse_pdf_extracts_page_slices() -> None:
     pdf = FPDF()
     pdf.add_page()
     pdf.set_font("Helvetica", size=12)
-    pdf.cell(0, 10, "Quarterly Balance Sheet", ln=True)
-    pdf.cell(0, 10, "Total current assets: 45,200 million", ln=True)
+    pdf.cell(0, 10, "Quarterly Balance Sheet", new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+    pdf.cell(0, 10, "Total current assets: 45,200 million", new_x=XPos.LMARGIN, new_y=YPos.NEXT)
     pdf_bytes = bytes(pdf.output())
 
     doc = parse_document(
@@ -98,3 +99,21 @@ def test_parse_pdf_extracts_page_slices() -> None:
     )
     assert len(doc.slices) >= 1
     assert any("45,200" in s.content for s in doc.slices)
+
+
+def test_parse_html_ranks_numeric_match_above_generic_heading() -> None:
+    html = """
+    <html><body><main>
+      <h2>To a Proxy</h2>
+      <p>Clients talk to a proxy over HTTP.</p>
+      <h2>Transformation Applied</h2>
+      <p>Warning code 214 indicates a proxy transformed the response.</p>
+    </main></body></html>
+    """
+    doc = parse_document(
+        url="https://example.org/rfc",
+        content_bytes=html.encode("utf-8"),
+        content_type="text/html",
+        query="proxy transformed 214",
+    )
+    assert doc.slices[0].title == "Transformation Applied"
